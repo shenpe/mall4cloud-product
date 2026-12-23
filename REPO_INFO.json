@@ -1,0 +1,19 @@
+{
+  "name": "mall4cloud-product",
+  "system": "mall4cloud",
+  "role": "SERVICE",
+  "description": "商品服务：商品、分类、品牌、SKU、库存。",
+  "techStack": "Java 17 / Spring Boot 4.0.3 / Spring Cloud / Nacos / Maven",
+  "isEntry": false,
+  "allowAgentModify": true,
+  "buildCommand": "mvn -q -DskipTests package",
+  "testCommand": "mvn -q test",
+  "dependsOn": [
+    "mall4cloud-common-api"
+  ],
+  "modules": [
+    "mall4cloud-product"
+  ],
+  "language": "Java",
+  "port": 9104
+}
