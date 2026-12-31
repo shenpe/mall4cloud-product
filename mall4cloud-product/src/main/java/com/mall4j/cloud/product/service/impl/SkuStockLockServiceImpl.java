@@ -26,8 +26,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -83,6 +85,8 @@ public class SkuStockLockServiceImpl implements SkuStockLockService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ServerResponseEntity<Void> lock(List<SkuStockLockDTO> skuStockLocksParam) {
+        // 参数校验前置化：在任何库存扣减、锁定记录保存与MQ发送之前完成校验，非法请求零副作用
+        checkLockParam(skuStockLocksParam);
 
         List<SkuStockLock> skuStockLocks = new ArrayList<>();
         for (SkuStockLockDTO skuStockLockDTO : skuStockLocksParam) {
@@ -178,5 +182,40 @@ public class SkuStockLockServiceImpl implements SkuStockLockService {
         }
         // 将锁定状态标记为已使用
         skuStockLockMapper.markerStockUse(orderIds);
+    }
+
+    /**
+     * 库存锁定入口参数校验
+     * <p>
+     * 校验列表非空、条目 skuId/spuId/orderId 非 null、count 非 null 且大于 0、同一请求内 skuId 不重复。
+     * 校验不通过时抛出 Mall4cloudException，保证不产生任何库存变更、锁定记录与MQ消息。
+     *
+     * @param skuStockLocksParam 库存锁定参数列表
+     */
+    private void checkLockParam(List<SkuStockLockDTO> skuStockLocksParam) {
+        if (CollectionUtil.isEmpty(skuStockLocksParam)) {
+            throw new Mall4cloudException("库存锁定参数不能为空");
+        }
+        Set<Long> skuIds = new HashSet<>();
+        for (SkuStockLockDTO skuStockLockDTO : skuStockLocksParam) {
+            if (skuStockLockDTO == null) {
+                throw new Mall4cloudException("库存锁定参数不能为空");
+            }
+            if (skuStockLockDTO.getSkuId() == null) {
+                throw new Mall4cloudException("库存锁定参数中skuId不能为空");
+            }
+            if (skuStockLockDTO.getSpuId() == null) {
+                throw new Mall4cloudException("库存锁定参数中spuId不能为空");
+            }
+            if (skuStockLockDTO.getOrderId() == null) {
+                throw new Mall4cloudException("库存锁定参数中orderId不能为空");
+            }
+            if (skuStockLockDTO.getCount() == null || skuStockLockDTO.getCount() <= 0) {
+                throw new Mall4cloudException("库存锁定数量必须大于0");
+            }
+            if (!skuIds.add(skuStockLockDTO.getSkuId())) {
+                throw new Mall4cloudException("库存锁定参数中skuId重复：" + skuStockLockDTO.getSkuId());
+            }
+        }
     }
 }
